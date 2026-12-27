@@ -179,6 +179,8 @@ def main() -> int:
     result = {"model": name, "toolset": args.toolset, "prompt": args.prompt, "split": args.split or "all",
               "when": time.strftime("%Y-%m-%d %H:%M"), "summary": summarise(rows), "rows": rows}
     print_summary(result)
+    if args.agent != "model" and not args.out:
+        return 0  # the check agents are not results, so they stay out of results/ and the README table
     out = args.out or env.home() / "results" / f"{name}-{args.toolset}-{args.prompt}-{args.split or 'all'}-{time.strftime('%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1))
