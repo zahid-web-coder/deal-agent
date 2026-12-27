@@ -1,0 +1,4 @@
+*
+!pyproject.toml
+!deal_agent
+**/__pycache__

@@ -1,0 +1,11 @@
+{
+  "name": "deal-agent-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild scene.js --bundle --minify --format=esm --outfile=../deal_agent/web/scene.js",
+    "model": "blender --background --python build_street.py"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

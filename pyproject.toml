@@ -1,0 +1,27 @@
+[project]
+name = "deal-agent"
+version = "0.1.0"
+description = "A shopping agent with its own harness, evals and tracing"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.115", "httpx>=0.27", "pydantic>=2.8", "uvicorn>=0.30"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["deal_agent*"]
+
+[tool.setuptools.package-data]
+deal_agent = ["data/policies/*.md", "prompts/*.md", "evals/*.jsonl", "web/*", "web/fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

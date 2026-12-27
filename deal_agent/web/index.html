@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal agent</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 4h13l11 11-13 13L4 17z' fill='%23ff6b35'/><circle cx='10' cy='10' r='2.6' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1 class="brand">Deal agent</h1>
+  <nav role="tablist" aria-label="Pages">
+    <button role="tab" id="tab-ask" aria-controls="view-ask" aria-selected="true">Ask</button>
+    <button role="tab" id="tab-runs" aria-controls="view-runs" aria-selected="false">Runs</button>
+    <button role="tab" id="tab-health" aria-controls="view-health" aria-selected="false">Health</button>
+    <button role="tab" id="tab-evals" aria-controls="view-evals" aria-selected="false">Evals</button>
+  </nav>
+</div></header>
+<main>
+  <div id="view-ask" role="tabpanel" aria-labelledby="tab-ask">
+    <div class="street" aria-hidden="true"><canvas id="street"></canvas><div id="tags"></div></div>
+    <form class="ask wrap" id="ask-form">
+      <label class="title" for="question">What do you want to buy for less?</label>
+      <div class="row">
+        <textarea id="question" maxlength="500" required>Cheapest way to buy the Orbit Nova 5 with 256GB?</textarea>
+        <button class="primary" id="send">Find the best deal</button>
+      </div>
+      <fieldset class="choices" id="cards"><legend>Your cards</legend></fieldset>
+      <div class="choices" id="examples"><span class="muted small">Try</span></div>
+    </form>
+    <section class="result wrap" id="result" hidden>
+      <div id="receipt"></div>
+      <div class="says">
+        <div id="answer" class="says" aria-live="polite"></div>
+        <div><h3 id="steps-title">What it did</h3><ol class="steps" id="steps"></ol></div>
+      </div>
+    </section>
+    <p class="wrap muted small" style="padding-block: 28px">Every store, bank, product and price here is made up.</p>
+  </div>
+  <div id="view-runs" role="tabpanel" aria-labelledby="tab-runs" class="page wrap" hidden></div>
+  <div id="view-health" role="tabpanel" aria-labelledby="tab-health" class="page wrap" hidden></div>
+  <div id="view-evals" role="tabpanel" aria-labelledby="tab-evals" class="page wrap" hidden></div>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

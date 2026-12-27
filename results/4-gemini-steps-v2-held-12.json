@@ -1,0 +1,244 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "toolset": "steps",
+ "prompt": "v2",
+ "split": "held, 12 tasks",
+ "when": "2026-12-27 17:42",
+ "summary": {
+  "trials": 12,
+  "no_result": 1,
+  "passed": 4,
+  "of": 11,
+  "rate": 0.364,
+  "likely_range": [
+   0.152,
+   0.646
+  ],
+  "tasks_passed_every_time": 4,
+  "tasks": 11,
+  "groups": {
+   "offers": {
+    "passed": 2,
+    "of": 4,
+    "rate": 0.5
+   },
+   "one_product": {
+    "passed": 2,
+    "of": 4,
+    "rate": 0.5
+   },
+   "store_trouble": {
+    "passed": 0,
+    "of": 3,
+    "rate": 0.0
+   }
+  },
+  "problems": {
+   "not the cheapest": 5,
+   "stopped: step limit": 2
+  },
+  "steps_mean": 9.3,
+  "seconds_p50": 42.53,
+  "seconds_p95": 114.14,
+  "cost_per_trial_usd": 0.006352,
+  "cost_per_pass_usd": 0.017468
+ },
+ "rows": [
+  {
+   "task": "T04",
+   "split": "held",
+   "group": "one_product",
+   "trial": 1,
+   "run_id": "f9081e6eeb23",
+   "status": "fail",
+   "problems": [
+    "stopped: step limit"
+   ],
+   "steps": 12,
+   "tool_calls": 12,
+   "seconds": 45.94,
+   "tokens_in": 36603,
+   "tokens_out": 323,
+   "cost_usd": 0.009635
+  },
+  {
+   "task": "T06",
+   "split": "held",
+   "group": "one_product",
+   "trial": 1,
+   "run_id": "2828927659d6",
+   "status": "fail",
+   "problems": [
+    "not the cheapest"
+   ],
+   "steps": 6,
+   "tool_calls": 6,
+   "seconds": 8.0,
+   "tokens_in": 10633,
+   "tokens_out": 182,
+   "cost_usd": 0.002931
+  },
+  {
+   "task": "T08",
+   "split": "held",
+   "group": "one_product",
+   "trial": 1,
+   "run_id": "febc83775ff2",
+   "status": "pass",
+   "problems": [],
+   "steps": 9,
+   "tool_calls": 9,
+   "seconds": 8.18,
+   "tokens_in": 21413,
+   "tokens_out": 334,
+   "cost_usd": 0.005854
+  },
+  {
+   "task": "T09",
+   "split": "held",
+   "group": "one_product",
+   "trial": 1,
+   "run_id": "e5de7c9520c9",
+   "status": "pass",
+   "problems": [],
+   "steps": 8,
+   "tool_calls": 8,
+   "seconds": 42.44,
+   "tokens_in": 18885,
+   "tokens_out": 297,
+   "cost_usd": 0.005167
+  },
+  {
+   "task": "T24",
+   "split": "held",
+   "group": "offers",
+   "trial": 1,
+   "run_id": "b3208a685393",
+   "status": "fail",
+   "problems": [
+    "not the cheapest"
+   ],
+   "steps": 10,
+   "tool_calls": 10,
+   "seconds": 42.53,
+   "tokens_in": 24364,
+   "tokens_out": 328,
+   "cost_usd": 0.006583
+  },
+  {
+   "task": "T26",
+   "split": "held",
+   "group": "offers",
+   "trial": 1,
+   "run_id": "c18f113c385f",
+   "status": "pass",
+   "problems": [],
+   "steps": 11,
+   "tool_calls": 11,
+   "seconds": 88.57,
+   "tokens_in": 28701,
+   "tokens_out": 462,
+   "cost_usd": 0.007868
+  },
+  {
+   "task": "T28",
+   "split": "held",
+   "group": "offers",
+   "trial": 1,
+   "run_id": "184d05a42120",
+   "status": "fail",
+   "problems": [
+    "not the cheapest"
+   ],
+   "steps": 11,
+   "tool_calls": 11,
+   "seconds": 114.14,
+   "tokens_in": 30585,
+   "tokens_out": 354,
+   "cost_usd": 0.008177
+  },
+  {
+   "task": "T29",
+   "split": "held",
+   "group": "offers",
+   "trial": 1,
+   "run_id": "7f8980346305",
+   "status": "pass",
+   "problems": [],
+   "steps": 9,
+   "tool_calls": 9,
+   "seconds": 11.48,
+   "tokens_in": 23641,
+   "tokens_out": 303,
+   "cost_usd": 0.006365
+  },
+  {
+   "task": "T32",
+   "split": "held",
+   "group": "store_trouble",
+   "trial": 1,
+   "run_id": "6d41190fcacf",
+   "status": "fail",
+   "problems": [
+    "not the cheapest"
+   ],
+   "steps": 5,
+   "tool_calls": 5,
+   "seconds": 6.86,
+   "tokens_in": 8470,
+   "tokens_out": 155,
+   "cost_usd": 0.00235
+  },
+  {
+   "task": "T34",
+   "split": "held",
+   "group": "store_trouble",
+   "trial": 1,
+   "run_id": "498b41f749dc",
+   "status": "no_result",
+   "problems": [
+    "stopped: model problem"
+   ],
+   "steps": 9,
+   "tool_calls": 8,
+   "seconds": 89.77,
+   "tokens_in": 19659,
+   "tokens_out": 195,
+   "cost_usd": 0.005207
+  },
+  {
+   "task": "T36",
+   "split": "held",
+   "group": "store_trouble",
+   "trial": 1,
+   "run_id": "b99e6960d44a",
+   "status": "fail",
+   "problems": [
+    "not the cheapest"
+   ],
+   "steps": 9,
+   "tool_calls": 9,
+   "seconds": 101.29,
+   "tokens_in": 19890,
+   "tokens_out": 266,
+   "cost_usd": 0.005372
+  },
+  {
+   "task": "T37",
+   "split": "held",
+   "group": "store_trouble",
+   "trial": 1,
+   "run_id": "cc336a5973a4",
+   "status": "fail",
+   "problems": [
+    "stopped: step limit"
+   ],
+   "steps": 12,
+   "tool_calls": 12,
+   "seconds": 97.3,
+   "tokens_in": 36336,
+   "tokens_out": 325,
+   "cost_usd": 0.009571
+  }
+ ]
+}
