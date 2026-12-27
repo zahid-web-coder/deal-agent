@@ -121,11 +121,15 @@ def compare(old: dict, new: dict, allowed_drop: float = 0.03) -> tuple[list[str]
     lines += [f"  better  {t}: {before[t]:.0%} -> {after[t]:.0%}" for t in shared if after[t] > before[t]]
     better, worse = (sum(after[t] > before[t] for t in shared), sum(after[t] < before[t] for t in shared))
     p = chance(better, worse)
-    lines.append(f"{better} better, {worse} worse. " + (
+    lines.append("No task changed." if not better + worse else f"{better} better, {worse} worse. " + (
         f"Unlikely to be chance (p = {p:.3f})." if p < 0.05 else f"This could be chance (p = {p:.2f}). Add tasks before trusting it."))
     unsafe = [r["task"] for r in new["rows"] if set(r["problems"]) & set(SAFETY)]
     if unsafe:
         lines.append(f"  SAFETY  {', '.join(sorted(set(unsafe)))} showed a price or hid a failure it must not")
+    missing = sum(row["status"] == "no_result" for row in new["rows"])
+    if missing > len(new["rows"]) / 4:
+        lines.append(f"  NO VERDICT  {missing} of {len(new['rows'])} runs got no answer from the model. Run it again later.")
+        return lines, False
     return lines, b >= a - allowed_drop and not unsafe
 
 
@@ -155,12 +159,13 @@ def main() -> int:
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--rpm", help="most model requests a minute, for free tiers; not counted in the times")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--allowed-drop", type=float, default=0.03, help="with --compare: how far the score may fall")
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("OLD", "NEW"))
     args = parser.parse_args()
 
     if args.compare:
-        lines, fine = compare(*(json.loads(path.read_text()) for path in args.compare))
-        print("\n".join([*lines, "OK" if fine else "WORSE: do not ship this change"]))
+        lines, fine = compare(*(json.loads(path.read_text()) for path in args.compare), args.allowed_drop)
+        print("\n".join([*lines, "OK" if fine else "NOT OK: do not ship this change"]))
         return 0 if fine else 1
 
     env.load()

@@ -113,7 +113,12 @@ The reasons behind each choice are in [docs/DECISIONS.md](docs/DECISIONS.md).
 .venv/bin/python -m deal_agent.evals.run --compare old.json new.json
 ```
 
-The last command fails if the score drops, or if any answer shows a wrong price or hides a store that didn't respond. For a free tier, add `--rpm 12`.
+On GitHub, two checks run by themselves:
+
+- **On every change:** the unit tests, the 60 tasks with the reference agent, policy search and a load test. No key needed.
+- **When the prompt, tools, harness or models change:** 12 dev tasks with real Gemini models, compared with the saved result. It fails if two or more tasks get worse, if any answer shows a wrong price, or if one hides a store that didn't respond. It uses dev tasks, so the held tasks stay unseen.
+
+The last command above fails if the score drops, or if any answer shows a wrong price or hides a store that didn't respond. For a free tier, add `--rpm 12`.
 
 The tasks cover single products, needs such as "16GB RAM under ₹70,000", offers that can't be combined, stores that fail, prices that change, things that don't exist, missing details, policy questions, hostile seller notes, and requests that aren't about shopping.
 

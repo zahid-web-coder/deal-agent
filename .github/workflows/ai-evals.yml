@@ -1,0 +1,76 @@
+name: ai evals
+# Runs real AI tasks, so only when something that can change the agent's answers is changed. About 40 model requests.
+on:
+  push:
+    branches: [main]
+    paths: &answers
+      - "deal_agent/prompts/**"
+      - "deal_agent/evals/**"
+      - "deal_agent/catalog.py"
+      - "deal_agent/harness.py"
+      - "deal_agent/models.py"
+      - "deal_agent/policies.py"
+      - "deal_agent/pricing.py"
+      - "deal_agent/tools.py"
+      - "deal_agent/data/**"
+      - ".github/workflows/ai-evals.yml"
+  pull_request:
+    paths: *answers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-evals
+  cancel-in-progress: true  # a newer change replaces the older run, which saves requests
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DEAL_MODEL: gemini:gemini-3.1-flash-lite
+      DEAL_FALLBACK_MODEL: gemini:gemini-3.5-flash-lite
+    steps:
+      - name: Is there a key?
+        id: key
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            echo "found=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The AI tasks did not run, because the GEMINI_API_KEY secret is not set."
+            echo "The AI tasks **did not run**: the \`GEMINI_API_KEY\` secret is not set." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.found == 'yes'
+      - uses: actions/setup-python@v5
+        if: steps.key.outputs.found == 'yes'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+        if: steps.key.outputs.found == 'yes'
+      - name: Run 12 dev tasks
+        if: steps.key.outputs.found == 'yes'
+        run: >
+          python -m deal_agent.evals.run --toolset compact --prompt v2 --rpm 12 --concurrency 2 --out new.json
+          --task T11 --task T14 --task T21 --task T23 --task T27 --task T31 --task T35 --task T38 --task T44
+          --task T49 --task T55 --task T59
+      - name: Compare with the saved result
+        if: steps.key.outputs.found == 'yes'
+        run: |
+          set +e
+          python -m deal_agent.evals.run --compare results/2-gemini-compact-v2-dev.json new.json --allowed-drop 0.1 > verdict.txt
+          code=$?
+          cat verdict.txt
+          { echo '```'; cat verdict.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.found == 'yes'
+        with:
+          name: eval-result
+          path: new.json
+          if-no-files-found: ignore

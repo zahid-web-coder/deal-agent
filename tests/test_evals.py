@@ -87,6 +87,20 @@ def test_compare_blocks_a_drop_and_any_unsafe_answer():
     assert compare(result(0, 1, 0), result(1, 1, 0, problems=["price is not real"]))[1] is False
 
 
+def test_compare_gives_no_verdict_when_the_model_was_down():
+    def result(*statuses):
+        return {"rows": [{"task": f"T{i}", "status": s, "problems": []} for i, s in enumerate(statuses)]}
+    lines, fine = compare(result(*["pass"] * 4), result("pass", "pass", "no_result", "no_result"))
+    assert not fine and "NO VERDICT" in lines[-1]
+    assert compare(result(*["pass"] * 4), result("pass", "pass", "pass", "no_result"))[1] is True
+
+
+def test_one_miss_in_twelve_can_be_allowed_but_two_cannot():
+    def result(fails):
+        return {"rows": [{"task": f"T{i}", "status": "fail" if i < fails else "pass", "problems": []} for i in range(12)]}
+    assert [compare(result(0), result(n), allowed_drop=0.1)[1] for n in (0, 1, 2)] == [True, True, False]
+
+
 def test_a_small_gain_is_called_possible_chance():
     assert round(chance(8, 0), 3) == 0.008 and round(chance(4, 2), 2) == 0.69 and chance(0, 0) == 1.0
 
