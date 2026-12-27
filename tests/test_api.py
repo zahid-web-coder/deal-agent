@@ -43,6 +43,15 @@ def test_provider_error_text_is_not_shown_to_shoppers():
         assert "1234" in c.get("/v1/runs").json()[0]["stop_reason"]
 
 
+def test_products_show_the_lowest_price_that_can_be_bought():
+    with client(FIND) as c:
+        products = {p["name"]: p for p in c.get("/v1/products").json()}
+    assert len(products) == 30
+    assert products["Orbit Nova 5 256GB"]["price"] == 31369
+    assert products["Echoo Buds 2"]["price"] == 4149  # NovaKart lists it lower, but it is sold out there
+    assert products["Strider Run 3 Size 10"]["price"] is None
+
+
 def test_question_and_reply():
     with client([("ask_user", {"question": "Which size?"})], FIND, COMPARE, ANSWER) as c:
         run = c.post("/v1/ask", json={"message": "a phone"}).json()
@@ -131,6 +140,15 @@ def test_eval_results_are_listed_in_order(tmp_path):
         (tmp_path / f"{name}.json").write_text(json.dumps(body))
     with client(FIND, results=tmp_path) as c:
         assert [(r["model"], r["runs_per_task"]) for r in c.get("/v1/evals").json()] == [("1-a", 3), ("2-b", 3)]
+
+
+def test_only_the_demo_says_it_is_a_demo():
+    with client(FIND) as c:
+        assert c.get("/health").json()["demo"] is False
+    model = Script(FIND)
+    model.demo = True
+    with TestClient(create_app(model, TraceStore())) as c:
+        assert c.get("/health").json()["demo"] is True
 
 
 def test_bad_input():

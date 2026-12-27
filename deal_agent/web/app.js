@@ -27,8 +27,22 @@ async function get(path) {
 
 // ---- Ask ----
 let street = null;
-import("/static/scene.js").then(({ createStreet }) => createStreet($("street"), $("tags"))).then((made) => { street = made; })
+const isNight = () => document.documentElement.dataset.theme === "dark";
+import("/static/scene.js").then(({ createStreet }) => createStreet($("street"), $("tags"), isNight())).then((made) => { street = made; street.setNight(isNight()); })
   .catch((error) => console.warn("The 3D street could not start. The page works without it.", error));
+
+function nameThemeButton() {
+  const text = isNight() ? "Switch to day" : "Switch to night";
+  $("theme").setAttribute("aria-label", text);
+  $("theme").title = text;
+}
+$("theme").addEventListener("click", () => {
+  document.documentElement.dataset.theme = isNight() ? "light" : "dark";
+  try { localStorage.setItem("theme", document.documentElement.dataset.theme); } catch { /* private window: just not remembered */ }
+  nameThemeButton();
+  street?.setNight(isNight());
+});
+nameThemeButton();
 
 const STORES = ["NovaKart", "MegaBasket", "TechTown", "DailyDen"];
 let doing = null;
@@ -147,9 +161,40 @@ for (const [name, question] of [["Gaming laptop under ₹70,000", "I need a lapt
   ["Running shoes", "Cheap running shoes for me, any brand"], ["Return policy", "Can I return earbuds to TechTown after opening them?"]]) {
   $("examples").append(el("button", { type: "button", class: "chip", onclick: () => { $("question").value = question; $("question").focus(); } }, name));
 }
+// ---- The shelf: made-up products cannot be guessed, so show them ----
+const AISLES = [["phone", "Phones", "#ff6b35"], ["laptop", "Laptops", "#1b6ca8"], ["audio", "Audio", "#d7263d"], ["shoes", "Shoes", "#2e8b6f"], ["kitchen", "Kitchen", "#f2a900"]];
+const about = {
+  phone: (s) => `${s.ram_gb}GB RAM, ${s.battery_mah.toLocaleString("en-IN")} mAh battery`,
+  laptop: (s) => `${s.ram_gb}GB RAM, ${s.gpu.startsWith("dedicated") ? s.gpu.replace("dedicated", "graphics card with") : "no graphics card"}`,
+  audio: (s) => s.type[0].toUpperCase() + s.type.slice(1) + (s.noise_cancelling === "yes" ? ", noise cancelling" : ""),
+  shoes: (s) => `For ${s.use}`, kitchen: (s) => s.type[0].toUpperCase() + s.type.slice(1),
+};
+function showAisle(products, category) {
+  for (const button of $("aisles").children) button.setAttribute("aria-pressed", button.dataset.category === category);
+  const items = new Map();  // one card for a shoe, whatever the number of sizes
+  for (const product of products.filter((p) => p.category === category)) {
+    const name = product.name.replace(/ Size \d+$/, ""), item = items.get(name) || { ...product, name, sizes: [], price: null };
+    if (product.specs.size_uk) item.sizes.push(product.specs.size_uk);
+    if (product.price !== null && (item.price === null || product.price < item.price)) item.price = product.price;
+    items.set(name, item);
+  }
+  $("goods").replaceChildren(...[...items.values()].map((item) => el("button", { type: "button", class: "good-item", onclick: () => {
+    $("question").value = `Cheapest way to buy the ${item.name}?`;
+    scrollTo({ top: 0, behavior: "smooth" });
+    $("question").focus({ preventScroll: true });
+  } }, el("b", {}, item.name), el("span", { class: "muted small" }, about[category](item.specs) + (item.sizes.length ? `, UK ${item.sizes.join(", ")}` : "")),
+    el("span", { class: "price" }, item.price === null ? "Sold out" : "from " + rupees(item.price)))));
+}
+get("/v1/products").then((products) => {
+  $("aisles").append(...AISLES.map(([category, name, tint]) => el("button", { type: "button", class: "aisle", "data-category": category, style: `--tint: ${tint}`, onclick: () => showAisle(products, category) },
+    el("img", { src: `/static/products/${category}.webp`, alt: "", width: "480", height: "400" }), name)));
+  showAisle(products, "phone");
+});
 get("/v1/options").then(({ cards }) => $("cards").append(...cards.map((card) => el("label", { class: "chip" },
   el("input", { type: "checkbox", value: JSON.stringify(card) }), `${card.bank} ${card.card_type}`))));
-get("/health").then((health) => { if (!health.ok) { $("result").hidden = false; $("receipt").hidden = true; $("answer").replaceChildren(el("p", { class: "note" }, health.problem)); $("steps-title").hidden = true; } });
+get("/health").then((health) => {
+  $("demo").hidden = !health.demo;
+  if (!health.ok) { $("result").hidden = false; $("receipt").hidden = true; $("answer").replaceChildren(el("p", { class: "note" }, health.problem)); $("steps-title").hidden = true; } });
 
 // ---- Runs, health, evals ----
 const text = (name) => ({ name }), num = (name) => ({ name, kind: "num" }), wide = (name) => ({ name, kind: "wide" });

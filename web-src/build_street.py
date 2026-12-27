@@ -2,13 +2,16 @@
 
     blender --background --python web-src/build_street.py
 
-Node names matter: the page looks up "Store_<name>", "Lamp_<name>", "Courier", "Wheel_*" and "Eye_*" to animate them.
+Names matter: the page looks up the nodes "Store_<name>", "Lamp_<name>", "Courier", "Head", "Arm_*", "Wheel_*", "Eye_*",
+"Cloud_*" and "Moon", and the materials that change at night: "BulbGlow", "HouseGlow", "City", "CityWindow", "Cloud".
 """
 
 import math
+import random
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
 
 OUT = Path(__file__).resolve().parents[1] / "deal_agent" / "web" / "street.glb"
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -35,9 +38,13 @@ def material(name, color, rough=0.75, metal=0.0, glow=0.0):
 WHITE, WALL = material("White", "#FBFAF7"), material("Wall", "#EFEDE6")
 STONE, PATH = material("Stone", "#C9CDD1"), material("Path", "#DDE0E2")
 DARK, WOOD = material("Dark", "#263238", 0.5), material("Wood", "#B9835A")
-GRASS, LEAF = material("Grass", "#7FB77E"), material("Leaf", "#4F9A63")
+GRASS, LEAF = material("Grass", "#8CCB7A"), material("Leaf", "#5DB36B")
 METAL, GLASS = material("Metal", "#9AA5AD", 0.35, 0.6), material("Window", "#FFE3A3", 0.3, 0, 0.4)
 EYE = material("Eye", "#6FF0FF", 0.3, 0, 3.0)
+LEAF_2, HILL = material("Leaf2", "#86C46F"), material("Hill", "#8DBBA0")
+CITY, CITY_WINDOW = material("City", "#A9BED0"), material("CityWindow", "#FFE0A0", 0.5, 0, 1.0)
+SKY_WINDOW, BULB = material("HouseGlow", "#FFE3A3", 0.3, 0, 0.4), material("BulbGlow", "#FFF0C8", 0.3, 0, 0.4)
+CLOUD, MOON, CRATER = material("Cloud", "#FFFFFF", 1.0), material("Moon", "#FFF6DC", 1.0, 0, 0.6), material("Crater", "#E3D6B4", 1.0, 0, 0.45)
 
 
 def finish(obj, mat, parent=None, bevel=0.0, smooth=False):
@@ -214,17 +221,108 @@ for number, (name, color, height, sign) in enumerate((
     store(name, color, (number - 1.5) * 3.1, height, sign)
 courier().location = (0, -2.55, 0.06)
 
-box("Ground", (15.2, 6.2, 0.3), (0, -1.0, -0.15), GRASS, bevel=0.12)
-box("Road", (15.2, 1.3, 0.05), (0, -2.55, 0.02), PATH, bevel=0.01)
+# ---- The rest of the town, wide enough to fill any screen ----
+rng = random.Random(8)
+box("Ground", (190, 82, 0.3), (0, 34, -0.15), GRASS, bevel=0)
+box("Road", (130, 1.5, 0.05), (0, -2.55, 0.02), PATH, bevel=0)
+for i in range(-20, 21):
+    box("Dash", (0.7, 0.07, 0.012), (i * 1.7, -2.55, 0.05), WHITE, bevel=0)
 for i in range(4):
-    box(f"Walk_{i}", (0.7, 0.95, 0.04), ((i - 1.5) * 3.1 + 0.66, -1.5, 0.015), PATH, bevel=0.01)
-for i, x in enumerate((-7.0, -3.1, 0.0, 3.1, 7.0)):
-    trunk_y = 0.9 if abs(x) < 7 else 0.2
-    tube(f"Trunk_{i}", 0.09, 0.8, (x, trunk_y, 0.4), WOOD, sides=10, top=0.06)
-    ball(f"Crown_{i}", 0.52, (x, trunk_y, 1.15), LEAF, squash=(1, 1, 1.2), detail=2)
-for i, x in enumerate((-4.65, -1.55, 1.55, 4.65)):
-    tube(f"Post_{i}", 0.035, 1.5, (x, -3.55, 0.75), DARK, sides=12)
-    ball(f"Bulb_{i}", 0.12, (x, -3.55, 1.56), GLASS, detail=2)
+    box(f"Walk_{i}", (0.7, 0.95, 0.04), ((i - 1.5) * 3.1 + 0.66, -1.4, 0.015), PATH, bevel=0.01)
+
+
+def tree(x, y, size):
+    tube("Trunk", 0.09 * size, 0.8 * size, (x, y, 0.4 * size), WOOD, sides=10, top=0.06 * size)
+    ball("Crown", 0.52 * size, (x, y, 1.15 * size), rng.choice((LEAF, LEAF_2)), squash=(1, 1, 1.2), detail=2)
+
+
+for x in (-7.0, -3.1, 0.0, 3.1, 7.0):
+    tree(x, 0.9 if abs(x) < 7 else 0.2, 1)
+for side in (-1, 1):
+    for x, y, size in ((8.3, 2.6, 1.3), (11.4, 0.4, 1.1), (14.9, 1.0, 1.25), (18.4, 0.2, 1.0), (21.8, 1.2, 1.3), (26, 0.6, 1.2)):
+        tree(side * (x + rng.uniform(-0.3, 0.3)), y, size)
+for i in range(26):
+    tree(rng.uniform(-30, 30), rng.uniform(4.5, 9), rng.uniform(1.1, 1.9))
+
+
+def house(x, color, roof, wide, high):
+    """Neighbours with their lights on. They have no name, because the agent never visits them."""
+    wall, top = material("House", color), material("Roof", roof)
+    box("House", (wide, 1.8, high), (x, 0.6, high / 2), wall, bevel=0.04)
+    rise, half, deep = 0.8, wide / 2 + 0.16, 1.1
+    verts = [(-half, -deep, 0), (half, -deep, 0), (half, deep, 0), (-half, deep, 0), (0, -deep, rise), (0, deep, rise)]
+    mesh = bpy.data.meshes.new("HouseRoof")
+    mesh.from_pydata(verts, [], [(0, 1, 4), (2, 3, 5), (1, 2, 5, 4), (3, 0, 4, 5), (3, 2, 1, 0)])
+    obj = bpy.data.objects.new("HouseRoof", mesh)
+    obj.location = (x, 0.6, high)
+    bpy.context.collection.objects.link(obj)
+    finish(obj, top)
+    box("HouseDoor", (0.42, 0.06, 0.86), (x, -0.32, 0.43), WOOD, bevel=0.02)
+    for side in (-1, 1):
+        box("HouseWindow", (0.42, 0.05, 0.46), (x + side * wide * 0.31, -0.31, 0.95), SKY_WINDOW, bevel=0.01)
+        box("HouseSill", (0.5, 0.1, 0.05), (x + side * wide * 0.31, -0.34, 0.7), WHITE, bevel=0.01)
+
+
+for x, color, roof, wide, high in ((9.7, "#F3D9C4", "#B5523B", 2.2, 1.6), (13.1, "#CFE0E8", "#4E6E81", 2.4, 1.9),
+                                   (16.7, "#EAD9EE", "#7A5C86", 2.1, 1.55), (20.1, "#DDE8CF", "#5F7F4F", 2.3, 1.8),
+                                   (23.9, "#F3E3B8", "#A56A2E", 2.2, 1.6)):
+    house(x, color, roof, wide, high)
+    house(-x, {"#F3D9C4": "#CFE0E8", "#CFE0E8": "#F3D9C4"}.get(color, color), roof, wide, high)
+
+for x in (-13.95, -10.85, -7.75, -4.65, -1.55, 1.55, 4.65, 7.75, 10.85, 13.95):
+    tube("Post", 0.035, 1.5, (x, -3.55, 0.75), DARK, sides=12)
+    ball("Bulb", 0.12, (x, -3.55, 1.56), BULB, detail=2)
+
+# A city on the horizon. All of its lit windows are one mesh, so it costs one draw.
+spots, x = [], -46.0
+while x < 46:
+    wide, high, y = rng.uniform(1.8, 3.6), rng.choice((rng.uniform(2.8, 5), rng.uniform(4.5, 8.2))), rng.uniform(30, 36)
+    box("Tower", (wide, 1.6, high), (x + wide / 2, y, high / 2), CITY, bevel=0)
+    for col in range(int(wide / 0.55)):
+        for row in range(int((high - 1) / 0.75)):
+            if rng.random() < 0.55:
+                spots.append((x + 0.38 + col * 0.55, y - 0.82, 0.9 + row * 0.75))
+    x += wide + rng.uniform(0.1, 0.9)
+verts, faces = [], []
+for cx, cy, cz in spots:
+    n = len(verts)
+    verts += [(cx - 0.12, cy, cz - 0.17), (cx + 0.12, cy, cz - 0.17), (cx + 0.12, cy, cz + 0.17), (cx - 0.12, cy, cz + 0.17)]
+    faces.append((n, n + 1, n + 2, n + 3))
+mesh = bpy.data.meshes.new("CityWindows")
+mesh.from_pydata(verts, [], faces)
+obj = bpy.data.objects.new("CityWindows", mesh)
+bpy.context.collection.objects.link(obj)
+finish(obj, CITY_WINDOW)
+for x, y, wide, high in ((-36, 52, 26, 7), (-9, 58, 32, 10), (21, 54, 27, 8), (46, 52, 24, 10)):
+    ball("Hill", 1, (x, y, -0.6), HILL, squash=(wide, 7, high), detail=4)
+
+# The sky. The page places these and moves them.
+for i, puffs in enumerate((((0, 0, 1.0), (1.0, -0.12, 0.74), (-1.05, -0.1, 0.7), (0.45, 0.42, 0.66), (1.75, -0.28, 0.46), (-1.75, -0.26, 0.42)),
+                           ((0, 0, 0.82), (0.85, 0.1, 0.92), (1.8, -0.1, 0.66), (-0.8, -0.16, 0.54)),
+                           ((0, 0, 0.7), (-0.75, -0.08, 0.5), (0.72, -0.06, 0.56), (1.3, -0.2, 0.36)))):
+    root = empty(f"Cloud_{i}")
+    for px, pz, r in puffs:
+        ball("Puff", r, (px, 0, pz), CLOUD, root, (1, 0.8, 0.8), 3)
+moon = ball("Moon", 1, (0, 0, 0), MOON, detail=4)
+for mx, mz, r in ((-0.3, 0.32, 0.23), (0.34, 0.1, 0.16), (-0.05, -0.36, 0.28), (0.42, -0.42, 0.11), (-0.58, -0.1, 0.12), (0.16, 0.6, 0.12)):
+    depth = -math.sqrt(1 - mx * mx - mz * mz)
+    crater = tube("Crater", r, 0.03, (mx, depth, mz), CRATER, moon, sides=28)
+    crater.rotation_euler = Vector((mx, depth, mz)).to_track_quat("Z", "Y").to_euler()
+
+# Join everything that never moves on its own, one mesh per parent and material. Hundreds of small parts would each cost
+# a separate draw, twice with shadows.
+groups = {}
+for obj in list(bpy.context.scene.objects):
+    if obj.type == "MESH" and not obj.name.startswith(("Lamp_", "Moon", "Crater", "Arm_", "Wheel_", "Eye_")):
+        groups.setdefault((obj.parent, obj.data.materials[0].name), []).append(obj)
+for parts in groups.values():
+    if len(parts) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in parts:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        bpy.ops.object.join()
+print("meshes:", sum(obj.type == "MESH" for obj in bpy.context.scene.objects))
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True, export_apply=True)

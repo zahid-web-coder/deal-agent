@@ -2,7 +2,13 @@
 
 An AI shopping agent that finds the lowest **final** price for a product, after coupons, card offers, gift cards and delivery. It comes with its own harness, 60 test tasks, and a trace of every step.
 
-![The deal agent finding the lowest price](docs/screenshot.png)
+![The deal agent finding the lowest price, by day](docs/screenshot.png)
+
+<details><summary>The same street at night</summary>
+
+![The same answer at night, with the moon and lit windows](docs/screenshot-night.png)
+
+</details>
 
 **The main idea: the model decides what to check, and code decides what it costs.** A wrong price is the worst mistake a shopping agent can make. So the model never does the maths, and every answer is compared with what the tools really returned before a shopper sees it.
 
@@ -99,7 +105,7 @@ flowchart LR
 | [`models.py`](deal_agent/models.py) | One client for Gemini, OpenAI and Ollama, with retries, pacing and a fallback model |
 | [`policies.py`](deal_agent/policies.py) | Policy search by words, with embeddings as an option |
 | [`tracing.py`](deal_agent/tracing.py), [`monitor.py`](deal_agent/monitor.py) | A row for every call, then numbers and alerts |
-| [`api.py`](deal_agent/api.py) | The web app: live progress, a question limit per person, and a daily spend limit |
+| [`api.py`](deal_agent/api.py) | The web app: live progress on a 3D street with day and night, a question limit per person, and a daily spend limit |
 | [`evals/`](deal_agent/evals) | The tasks, graders, runner and comparison |
 
 The reasons behind each choice are in [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -131,4 +137,4 @@ The tasks cover single products, needs such as "16GB RAM under ₹70,000", offer
 
 ## Licences
 
-The page uses [three.js](https://threejs.org) (MIT), and the fonts Bricolage Grotesque and DM Mono (SIL Open Font License). The 3D street was modelled in Blender with [`web-src/build_street.py`](web-src/build_street.py).
+The page uses [three.js](https://threejs.org) (MIT), and the fonts Bricolage Grotesque and DM Mono (SIL Open Font License). The 3D street and the product pictures were made in Blender with [`build_street.py`](web-src/build_street.py) and [`build_products.py`](web-src/build_products.py).

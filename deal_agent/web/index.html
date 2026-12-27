@@ -6,21 +6,34 @@
 <title>Deal agent</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 4h13l11 11-13 13L4 17z' fill='%23ff6b35'/><circle cx='10' cy='10' r='2.6' fill='%23fff'/></svg>">
 <link rel="stylesheet" href="/static/style.css">
+<script>
+  // Runs before the page is drawn, so it never flashes the wrong colours. Day or night by the clock, until you choose.
+  let saved = null;
+  try { saved = localStorage.getItem("theme"); } catch {}
+  const hour = new Date().getHours();
+  document.documentElement.dataset.theme = saved || (hour >= 6 && hour < 18 ? "light" : "dark");
+</script>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <h1 class="brand">Deal agent</h1>
+  <div class="menu">
   <nav role="tablist" aria-label="Pages">
     <button role="tab" id="tab-ask" aria-controls="view-ask" aria-selected="true">Ask</button>
     <button role="tab" id="tab-runs" aria-controls="view-runs" aria-selected="false">Runs</button>
     <button role="tab" id="tab-health" aria-controls="view-health" aria-selected="false">Health</button>
     <button role="tab" id="tab-evals" aria-controls="view-evals" aria-selected="false">Evals</button>
   </nav>
+  <button id="theme" class="theme" type="button">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4.6"/><path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></g><path class="moon" d="M20.2 14.6A8.6 8.6 0 0 1 9.4 3.8a8.6 8.6 0 1 0 10.8 10.8z"/></svg>
+  </button>
+  </div>
 </div></header>
 <main>
   <div id="view-ask" role="tabpanel" aria-labelledby="tab-ask">
     <div class="street" aria-hidden="true"><canvas id="street"></canvas><div id="tags"></div></div>
     <form class="ask wrap" id="ask-form">
+      <p class="note demo" id="demo" hidden><b>Demo without AI.</b> The answers here are fixed and do not depend on your question. This version is only for testing the page.</p>
       <label class="title" for="question">What do you want to buy for less?</label>
       <div class="row">
         <textarea id="question" maxlength="500" required>Cheapest way to buy the Orbit Nova 5 with 256GB?</textarea>
@@ -36,7 +49,13 @@
         <div><h3 id="steps-title">What it did</h3><ol class="steps" id="steps"></ol></div>
       </div>
     </section>
-    <p class="wrap muted small" style="padding-block: 28px">Every store, bank, product and price here is made up.</p>
+    <section class="shelf wrap" aria-labelledby="shelf-title">
+      <h2 id="shelf-title">What the shops sell</h2>
+      <p class="muted">Pick a product to ask for its best price. The prices below are before coupons and card offers.</p>
+      <div class="aisles" id="aisles" role="group" aria-label="Kinds of product"></div>
+      <div class="goods" id="goods" aria-live="polite"></div>
+    </section>
+    <footer class="wrap muted small"><p>Every shop, bank, product and price here is made up.</p><a href="https://github.com/zahid-web-coder/deal-agent">Code on GitHub</a></footer>
   </div>
   <div id="view-runs" role="tabpanel" aria-labelledby="tab-runs" class="page wrap" hidden></div>
   <div id="view-health" role="tabpanel" aria-labelledby="tab-health" class="page wrap" hidden></div>

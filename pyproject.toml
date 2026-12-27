@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 include = ["deal_agent*"]
 
 [tool.setuptools.package-data]
-deal_agent = ["data/policies/*.md", "prompts/*.md", "evals/*.jsonl", "web/*", "web/fonts/*"]
+deal_agent = ["data/policies/*.md", "prompts/*.md", "evals/*.jsonl", "web/*", "web/fonts/*", "web/products/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

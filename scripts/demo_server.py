@@ -21,6 +21,7 @@ class Demo(Script):
     """Follows one fixed plan, chosen by a word in the question."""
 
     name = "demo script (no AI)"
+    demo = True  # the page shows a banner, so nobody takes these fixed answers for real ones
 
     def __init__(self):
         super().__init__()

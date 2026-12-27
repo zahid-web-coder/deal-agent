@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import env
-from .catalog import CARD_OFFERS, STORES
+from .catalog import CARD_OFFERS, LISTINGS, PRODUCTS, STORES
 from .harness import Agent
 from .models import Model, ModelError, from_env
 from .monitor import AlertSender, Rules, alerts, metrics
@@ -188,11 +188,21 @@ def create_app(model: Model | None = None, traces: TraceStore | None = None, *, 
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": model is not None, "model": model.name if model else None, "problem": problem}
+        return {"ok": model is not None, "model": model.name if model else None, "problem": problem,
+                "demo": getattr(model, "demo", False)}
 
     @app.get("/v1/options")
     def options() -> dict:
         return {"cards": [{"bank": b, "card_type": t} for b, t in KNOWN_CARDS], "stores": [s.name for s in STORES]}
+
+    @app.get("/v1/products")
+    def products() -> list[dict]:
+        """What the shops sell, with the lowest listed price in stock."""
+        lowest = {}
+        for listing in LISTINGS.values():
+            if listing.in_stock:
+                lowest[listing.product_id] = min(listing.price, lowest.get(listing.product_id, listing.price))
+        return [{"name": p.name, "category": p.category, "specs": p.specs, "price": lowest.get(p.id)} for p in PRODUCTS.values()]
 
     @app.post("/v1/ask", dependencies=[Depends(allowed)])
     async def ask(body: Ask) -> dict:
