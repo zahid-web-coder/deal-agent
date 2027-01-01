@@ -18,7 +18,8 @@ ASK = {"message": "Cheapest Orbit Nova 5 256GB?", "cards": [{"bank": "Kaveri Ban
 @pytest.fixture(autouse=True)
 def clean_settings(monkeypatch, tmp_path):
     monkeypatch.setenv("DEAL_HOME", str(tmp_path))  # no .env there, so tests can never use a real key
-    for name in ("ADMIN_TOKEN", "DEAL_MODEL", "GEMINI_API_KEY", "OPENAI_API_KEY", "ALERT_WEBHOOK_URL", "DEAL_DAILY_USD"):
+    for name in ("ADMIN_TOKEN", "DEAL_MODEL", "GEMINI_API_KEY", "OPENAI_API_KEY", "ALERT_WEBHOOK_URL", "DEAL_DAILY_USD",
+                 "DEAL_ONLINE", "DEAL_PERSON_DAILY", "DEAL_EVERYONE_DAILY"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -156,3 +157,53 @@ def test_bad_input():
         assert c.post("/v1/ask", json={"message": ""}).status_code == 422
         assert c.post("/v1/ask", json={"message": "x" * 501}).status_code == 422
         assert c.get("/v1/runs/nope").status_code == 404
+
+
+def test_online_visitors_get_their_own_trace_and_cannot_read_others():
+    with client(FIND, COMPARE, ANSWER, online=True) as c:
+        run = events(c.post("/v1/ask/stream", json=ASK))[-1]["run"]
+        assert run["request"] == ASK["message"] and [s["kind"] for s in run["trace"]] == ["model", "tool"] * 3
+        assert "saved" not in run
+        assert c.get("/v1/runs").status_code == 401 and c.get(f"/v1/runs/{run['run_id']}").status_code == 401
+        assert c.get("/v1/metrics").json()["metrics"]["answered"] == 1 and c.get("/v1/evals").status_code == 200
+        assert c.get("/health").json()["online"] is True
+        assert "s-maxage" in c.get("/static/app.js").headers["cache-control"]
+
+
+def test_online_a_question_can_be_answered_on_another_server(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "the same key on both")
+    with client([("ask_user", {"question": "Which size?"})], online=True) as first:
+        run = events(first.post("/v1/ask/stream", json={"message": "a phone"}))[-1]["run"]
+    path = f"/v1/runs/{run['run_id']}/reply/stream"
+    with client(FIND, COMPARE, ANSWER, online=True) as second:
+        changed = run["saved"].replace("a phone", "a laptop")
+        assert changed != run["saved"]
+        assert second.post(path, json={"message": "256GB", "saved": changed}).status_code == 409
+        assert second.post(path.replace(run["run_id"], "0" * 12), json={"message": "x", "saved": run["saved"]}).status_code == 409
+        done = events(second.post(path, json={"message": "256GB", "saved": run["saved"]}))[-1]["run"]
+        assert done["status"] == "done" and done["answer"]["deal"]["final_price"] == 29269  # no card was given
+
+
+def test_online_shares_out_the_free_quota(monkeypatch):
+    monkeypatch.setenv("DEAL_PERSON_DAILY", "2")
+    monkeypatch.setenv("DEAL_EVERYONE_DAILY", "3")
+    with client(*[ModelError("busy")] * 9, online=True) as c:
+        ask = lambda who: c.post("/v1/ask", json=ASK, headers={"x-real-ip": who})
+        assert [ask("a").status_code for _ in range(3)] == [200, 200, 429]
+        assert "come back tomorrow" in ask("a").json()["detail"]
+        assert ask("b").status_code == 200
+        assert "for today" in ask("c").json()["detail"]
+
+
+def test_online_hides_provider_errors_in_the_trace():
+    with client(ModelError("HTTP 400 project-1234 internal details"), online=True) as c:
+        run = events(c.post("/v1/ask/stream", json=ASK))[-1]["run"]
+        assert run["trace"] and "1234" not in json.dumps(run)
+
+
+def test_online_without_a_key_replays_recorded_runs():
+    with TestClient(create_app(traces=TraceStore(), online=True)) as c:
+        assert c.get("/health").json()["recorded"] is True
+        made = c.get("/v1/recorded").json()
+        assert len(made["runs"]) == 5 and all(r["turns"][-1]["run"]["status"] == "done" for r in made["runs"])
+        assert c.post("/v1/ask", json=ASK).status_code == 503

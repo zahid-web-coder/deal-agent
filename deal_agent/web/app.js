@@ -26,7 +26,8 @@ async function get(path) {
 }
 
 // ---- Ask ----
-let street = null;
+let street = null, online = false;
+const mine = [];  // online, this browser keeps its own runs; nobody else can open them
 const isNight = () => document.documentElement.dataset.theme === "dark";
 import("/static/scene.js").then(({ createStreet }) => createStreet($("street"), $("tags"), isNight())).then((made) => { street = made; street.setNight(isNight()); })
   .catch((error) => console.warn("The 3D street could not start. The page works without it.", error));
@@ -84,6 +85,7 @@ function showEvent(event) {
 }
 
 function showAnswer(run) {
+  if (online) { const old = mine.findIndex((r) => r.run_id === run.run_id); if (old >= 0) mine.splice(old, 1); mine.unshift(run); }
   step("");
   $("steps").lastChild.remove();
   const answer = run.answer || { kind: "failed", message: "No answer.", notes: [] }, deal = answer.deal;
@@ -100,7 +102,7 @@ function showAnswer(run) {
   const box = $("answer");
   if (answer.kind === "question") {
     const input = el("textarea", { id: "reply", maxlength: "500", required: "" });
-    box.replaceChildren(el("form", { onsubmit: (event) => { event.preventDefault(); send(`/v1/runs/${run.run_id}/reply/stream`, { message: input.value }, false); } },
+    box.replaceChildren(el("form", { onsubmit: (event) => { event.preventDefault(); send(`/v1/runs/${run.run_id}/reply/stream`, { message: input.value, saved: run.saved }, false); } },
       el("h2", {}, el("label", { for: "reply" }, answer.message)), el("p", {}, " "), el("div", { class: "row" }, input, el("button", { class: "primary" }, "Reply"))));
     input.focus();
     return;
@@ -149,6 +151,61 @@ async function send(path, body, fresh = true) {
   finally { button.disabled = false; button.textContent = "Find the best deal"; }
 }
 
+// ---- Recorded runs: the public page has no model key ----
+let playing = 0;
+const pause = (s) => new Promise((done) => setTimeout(done, s * 1000));
+async function play(run, button) {
+  const me = ++playing, [first, ...later] = run.turns;
+  for (const b of $("picks").children) b.setAttribute("aria-pressed", b === button);
+  $("result").hidden = false;
+  $("answer").replaceChildren();
+  $("receipt").replaceChildren();
+  $("receipt").hidden = true;
+  $("steps").replaceChildren();
+  street?.reset();
+  const turn = async ({ events, run: ended }) => {
+    let clock = 0;
+    for (const [at, event] of events) {
+      await pause(Math.min(at - clock, 4));
+      if (me !== playing) return false;
+      clock = at;
+      showEvent(event);
+    }
+    await pause(0.3);
+    if (me !== playing) return false;
+    showAnswer(ended);
+    await pause(ended.answer?.deal ? 1.4 : 0.2);  // time to see the winning shop first
+    if (me !== playing) return false;
+    $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    return true;
+  };
+  if (!(await turn(first))) return;
+  for (const next of later) {
+    const box = $("reply");
+    box.value = next.said;
+    box.readOnly = true;
+    $("answer").querySelector("form").onsubmit = null;
+    const reply = $("answer").querySelector("button");
+    await new Promise((done) => reply.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); done(); }, { once: true }));
+    if (me !== playing) return;
+    $("answer").replaceChildren();
+    if (!(await turn(next))) return;
+  }
+}
+async function useRecorded() {
+  const { made, runs } = await get("/v1/recorded");
+  $("made").textContent = "recorded on " + new Date(made + "T12:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  $("recorded").hidden = false;
+  for (const node of document.querySelectorAll("#ask-form > label, #ask-form > .row, #cards, #examples, #online, #tab-health")) node.hidden = true;
+  $("shelf-hint").textContent = "The prices below are before coupons and card offers.";
+  $("goods").inert = true;
+  $("picks").append(...runs.map((run) => {
+    const button = el("button", { type: "button", class: "pick", "aria-pressed": "false", onclick: () => play(run, button) },
+      el("b", {}, run.title), el("span", { class: "muted small" }, run.question + (run.cards.length ? ` (pays with a ${run.cards[0].bank} ${run.cards[0].card_type} card)` : "")));
+    return button;
+  }));
+}
+
 $("ask-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const cards = [...document.querySelectorAll("#cards input:checked")].map((box) => JSON.parse(box.value));
@@ -194,6 +251,9 @@ get("/v1/options").then(({ cards }) => $("cards").append(...cards.map((card) => 
   el("input", { type: "checkbox", value: JSON.stringify(card) }), `${card.bank} ${card.card_type}`))));
 get("/health").then((health) => {
   $("demo").hidden = !health.demo;
+  online = health.online;
+  $("online").hidden = !online;
+  if (health.recorded) return useRecorded();
   if (!health.ok) { $("result").hidden = false; $("receipt").hidden = true; $("answer").replaceChildren(el("p", { class: "note" }, health.problem)); $("steps-title").hidden = true; } });
 
 // ---- Runs, health, evals ----
@@ -208,8 +268,9 @@ const states = { done: ["Answered", "good"], stopped: ["Stopped", "bad"], needs_
 const status = (run) => el("span", { class: states[run.status][1] }, states[run.status][0] + (run.stop_reason ? ": " + run.stop_reason : ""));
 
 async function showRuns() {
-  const runs = await get("/v1/runs");
-  $("view-runs").replaceChildren(el("section", { class: "panel" }, el("h2", {}, "Latest runs"), runs.length ? table(
+  const runs = online ? mine.map((r) => ({ ...r, active_s: r.seconds, cost_known: r.cost_usd !== null,
+    tokens_in: r.trace.reduce((n, s) => n + s.tokens_in, 0), tokens_out: r.trace.reduce((n, s) => n + s.tokens_out, 0) })) : await get("/v1/runs");
+  $("view-runs").replaceChildren(el("section", { class: "panel" }, el("h2", {}, online ? "Your questions" : "Latest runs"), online ? el("p", { class: "muted" }, "Only this page can see them. They are gone when you close or reload it.") : null, runs.length ? table(
     [wide("Question"), text("Result"), num("Steps"), num("Time"), num("Tokens"), num("Cost")],
     runs.map((run) => [el("button", { class: "link", onclick: () => showRun(run.run_id) }, run.request), status(run), run.steps,
       seconds(run.active_s), (run.tokens_in + run.tokens_out).toLocaleString("en-IN"), dollars(run.cost_known ? run.cost_usd : null)]))
@@ -217,7 +278,7 @@ async function showRuns() {
 }
 
 async function showRun(id) {
-  const run = await get("/v1/runs/" + id), spans = run.spans;
+  const own = mine.find((r) => r.run_id === id), run = own ? { ...own, spans: own.trace } : await get("/v1/runs/" + id), spans = run.spans;
   const start = Math.min(...spans.map((s) => s.started)), end = Math.max(...spans.map((s) => s.started + s.ms / 1000)), total = end - start || 1;
   const color = { model: "var(--series-1)", tool: "var(--series-2)" };
   const pretty = (value) => { try { return JSON.stringify(JSON.parse(value), null, 1); } catch { return value || ""; } };

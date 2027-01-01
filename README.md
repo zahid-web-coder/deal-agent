@@ -1,5 +1,7 @@
 # Deal agent
 
+**[See it live](https://zahid-deal-agent.vercel.app)**. It replays real runs, so it needs no key and costs nothing. To ask your own question, run it on your computer.
+
 An AI shopping agent that finds the lowest **final** price for a product, after coupons, card offers, gift cards and delivery. It comes with its own harness, 60 test tasks, and a trace of every step.
 
 ![The deal agent finding the lowest price, by day](docs/screenshot.png)
@@ -73,6 +75,16 @@ With Docker:
 docker build -t deal-agent . && docker run --env-file .env -e ADMIN_TOKEN=choose-one -p 8000:8000 deal-agent
 ```
 
+## The public page
+
+`app.py` is the version on Vercel. It has no model key, so it replays the runs in `deal_agent/recorded.json`. To record new ones with the model in your `.env` (about 20 requests):
+
+```bash
+.venv/bin/python scripts/record_demo.py
+```
+
+With `DEAL_ONLINE=1` and a key, the same app takes live questions: each visitor sees only their own runs, and there are limits per person and per day.
+
 ## How it works
 
 ```mermaid
@@ -108,7 +120,7 @@ flowchart LR
 | [`api.py`](deal_agent/api.py) | The web app: live progress on a 3D street with day and night, a question limit per person, and a daily spend limit |
 | [`evals/`](deal_agent/evals) | The tasks, graders, runner and comparison |
 
-The reasons behind each choice are in [docs/DECISIONS.md](docs/DECISIONS.md).
+**New here? Read [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).** It explains every part in simple words, with one question from start to finish. The reasons behind each choice are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Test it
 
